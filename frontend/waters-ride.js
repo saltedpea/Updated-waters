@@ -1,6 +1,6 @@
 /* Waters 3D films — the engine, and the LC and MS rides.
-   A film is a list of chapters. Each plays itself to a resting frame and waits; Back, Next, a swipe, the
-   wheel and the arrow keys turn exactly one chapter. Dragging orbits, tapping picks one thing to follow. */
+   Films advance at their own pace until a choice or final frame. Scrolling accelerates playback;
+   Next jumps one chapter. Interactive stages still require their own actions. */
 (function (global) {
   const G = global.WatersGfx3D;
   const W = global.WatersRideWorld;
@@ -84,7 +84,6 @@
     orbit: { yaw: 0, pitch: 0 },
     auto: null,
     page: 0,
-    rush: 1,
     peak: null,
     ion: null,
     boomT: -10,
@@ -1787,15 +1786,16 @@
   const clampT = (x) => clamp(x, lo(), Math.min(hi() - 0.001, cur().limit ? cur().limit() : Infinity));
   const isRide = () => !!cur().ride && !cur().stages;
 
-  /* Every other film plays itself: a chapter runs to its resting frame and holds there until the visitor
-     asks for the next one. Chapters only ever move one at a time, in order. */
+  /* A film can hold at the resting frame or continue to the next chapter. */
   const REST = 0.93;
   const SECS = 12;
-  const TURN_SECS = 0.7;
+  let pace;
   const perChapter = (x, c, fallback) => (Array.isArray(x) ? x[c - lo()] : x) ?? fallback;
   const restAt = (c) => c + perChapter(cur().rest, c, c === hi() - 1 ? 0.999 : REST);
   const page = () => (cur().stages ? clamp(Math.floor(S.T), lo(), hi() - 1) : S.page);
   const canLeave = (c) => !cur().ready || cur().ready(c);
+  const isPlaying = () => S.open && !cur().stages && pace.auto && canLeave(page())
+    && (page() < hi() - 1 || S.T < restAt(page()));
 
   function nav(dir) {
     const tr = cur();
@@ -1806,24 +1806,18 @@
       tr.step(dir);
       return;
     }
+    pace.clearBoost();
     S.page = to;
-    if (dir > 0) S.rush = Math.max(0.5, (to - S.T) / TURN_SECS);
-    else {
-      S.T = to;
-      S.P = to;
-      S.prevP = to;
-      S.ion = null;
-      S.ionAt = null;
-    }
+    S.T = S.P = S.prevP = to;
+    S.ion = S.ionAt = null;
+    S.hot = [];
   }
 
   function play(dt) {
     const c = S.page;
-    if (S.T < c) S.T = Math.min(c, S.T + dt * S.rush);
-    else {
-      const goal = restAt(c);
-      S.T = Math.min(goal, S.T + (dt * (goal - c)) / perChapter(cur().secs, c, SECS));
-    }
+    const goal = restAt(c);
+    S.T = Math.min(goal, S.T + (dt * (goal - c)) / perChapter(cur().secs, c, SECS));
+    if (S.T === goal && S.P >= goal - 0.01 && pace.auto && !S.down && c < hi() - 1 && canLeave(c)) nav(1);
   }
 
   function buildRail() {
@@ -1837,12 +1831,18 @@
       rail.appendChild(b);
     }
     ui.ticks = [...rail.querySelectorAll("b")];
-    root.querySelector(".wr-corner").innerHTML = `WATERS <span>/</span> ${tr.title || (tr.kind === "ms" ? "MASS SPECTROMETRY" : "LIQUID CHROMATOGRAPHY")}`;
+    const name = tr.title || (tr.kind === "ms" ? "Mass Spectrometry (MS)" : "Liquid Chromatography (LC)");
+    root.querySelector(".wr-corner").innerHTML = `WATERS <span>/</span> ${name}`;
   }
 
   function switchTrack(name, at) {
     if (!TRACKS[name]) return;
     S.track = name;
+    pace.clearBoost();
+    ui.auto.hidden = !!cur().stages;
+    ui.navKey = null;
+    S.wheelAcc = S.stepLock = S.wheelT = 0;
+    S.down = null;
     at = clampT(at == null ? lo() : at);
     S.T = at;
     S.P = at;
@@ -1942,14 +1942,20 @@
 
   function frame(time) {
     if (!S.open) return;
-    const dt = S.last ? Math.min(0.05, (time - S.last) / 1000) : 0.016;
+    const elapsed = S.last ? Math.min(0.25, (time - S.last) / 1000) : 0.016;
     S.last = time;
-    S.time += dt;
+    if (pace.blocked) {
+      S.raf = requestAnimationFrame(frame);
+      return;
+    }
+    const playback = pace.elapsed(elapsed);
+    const dt = Math.min(0.05, elapsed);
+    S.time += cur().stages ? playback : dt;
     if (S.auto) {
       const dir = Math.sign(S.auto.goal - S.T);
-      S.T += dir * Math.min(Math.abs(S.auto.goal - S.T), dt * S.auto.speed);
+      S.T += dir * Math.min(Math.abs(S.auto.goal - S.T), playback * S.auto.speed);
       if (Math.abs(S.auto.goal - S.T) < 1e-4) S.auto = null;
-    } else if (!cur().stages) play(dt);
+    } else if (!cur().stages) play(playback);
     S.T = clampT(S.T);
     S.prevP = S.P;
     S.P += (S.T - S.P) * (1 - Math.exp(-dt * (reduce ? 12 : 3.4)));
@@ -2045,7 +2051,7 @@
     const key = `${c}|${last}|${open}|${resting}`;
     if (key === ui.navKey) return;
     ui.navKey = key;
-    ui.back.disabled = c === lo();
+    ui.back.textContent = c === lo() ? "Back to the story" : "Back";
     ui.next.disabled = !open;
     ui.next.querySelector("span").textContent = last ? "Back to the story" : "Next";
     root.classList.toggle("is-ready", open && resting);
@@ -2053,9 +2059,13 @@
 
   /* ---------- input ---------- */
 
-  /* One deliberate gesture = one chapter. Trackpad inertia keeps extending the lock so a single
-     flick never turns two. */
+  /* Only manual chapter turns need an inertia lock. */
   function stageGesture(delta) {
+    if (delta > 0 && (pace.auto || cur().stages)) {
+      pace.accelerate(delta);
+      S.wheelAcc = 0;
+      return;
+    }
     if (S.time < S.stepLock) {
       S.stepLock = Math.max(S.stepLock, S.time + 0.25);
       S.wheelAcc = 0;
@@ -2130,7 +2140,7 @@
     const grabbed = S.down.grab;
     S.down = null;
     if (wasDrag && !grabbed && e.pointerType === "touch" && Math.abs(swipe) > Math.max(60, across * 1.5)) {
-      nav(Math.sign(swipe));
+      stageGesture(swipe);
       return;
     }
     if (wasDrag) return;
@@ -2178,11 +2188,12 @@
     root.setAttribute("aria-label", "Inside the instrument");
     root.innerHTML = `
       <canvas class="wr-canvas" aria-hidden="true"></canvas>
-      <div class="wr-corner">WATERS <span>/</span> LC-MS</div>
+      <div class="wr-corner"></div>
       <div class="wr-chap"><span class="wr-chap-no">00</span><span class="wr-chap-name"></span></div>
       <div class="wr-rail" aria-hidden="true"><i class="wr-rail-fill"></i></div>
       <button type="button" class="wr-esc" aria-label="Back to the story">×</button>
       <nav class="wr-nav" aria-label="Chapters">
+        <button type="button" class="wm-auto" aria-label="Automatic playback"></button>
         <button type="button" class="wr-back">Back</button>
         <button type="button" class="wr-next"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg></button>
       </nav>
@@ -2198,11 +2209,13 @@
       name: root.querySelector(".wr-chap-name"),
       fill: root.querySelector(".wr-rail-fill"),
       ticks: [],
+      auto: root.querySelector(".wm-auto"),
       back: root.querySelector(".wr-back"),
       next: root.querySelector(".wr-next"),
       tip: root.querySelector(".wr-tip"),
     };
-    ui.back.addEventListener("click", () => nav(-1));
+    pace = global.createKioskPace(ui.auto);
+    ui.back.addEventListener("click", () => (page() === lo() ? close() : nav(-1)));
     ui.next.addEventListener("click", () => (page() === hi() - 1 ? close() : nav(1)));
     root.addEventListener("wheel", onWheel, { passive: false });
     root.addEventListener("pointermove", onMove);
@@ -2235,6 +2248,7 @@
 
   function open(opts = {}) {
     if (!root) build();
+    pace.reset();
     S.onClose = opts.onClose || null;
     switchTrack(TRACKS[opts.track] ? opts.track : "observe-lc", opts.at);
     S.time = 0;
@@ -2292,6 +2306,7 @@
     open,
     close,
     isOpen: () => S.open,
+    isPlaying,
     seek: (p) => {
       S.T = clampT(p);
       S.P = S.T;

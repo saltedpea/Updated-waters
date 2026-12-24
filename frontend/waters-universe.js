@@ -1,8 +1,6 @@
 /* Waters // Explore the science — the four divisions.
    The overview shows one panel per division, each with a live scene drawn on the machine's canvas from
-   WatersSim. A division opens full screen and always has the same layout: name, tagline, step tabs, one
-   card, then its 3D films. The story engine decides which division and step is showing; panels and tabs
-   only ask it, and stay locked until their turn. */
+   WatersSim. Visitors can open any area, choose a journey or move freely between steps. */
 (function (global) {
   "use strict";
 
@@ -18,7 +16,6 @@
       t: 0,
       n: 0,
       areas: [],
-      note: "",
       open: -1,
       shown: -1,
       x: 0,
@@ -39,7 +36,7 @@
     function setData(u) {
       U.areas = u.areas;
       U.n = U.areas.length;
-      U.note = u.note;
+      mods = {};
       box.innerHTML = `
         <header class="wm-uni-head">
           <h2>${esc(u.title)}</h2>
@@ -48,10 +45,10 @@
         <div class="wm-uni-grid">${U.areas
           .map(
             (a, i) => `<button type="button" class="wm-uni-tile" data-i="${i}" style="--c:${rgba(C[a.accent], 1)}">
-              <span class="wm-uni-idx">${i + 1}</span>
+              <span class="wm-uni-idx">${String(i + 1).padStart(2, "0")}</span>
               <strong>${esc(a.division)}</strong>
               <span class="wm-uni-sub">${esc(a.subtitle)}</span>
-              <span class="wm-uni-cta"></span>
+              <span class="wm-uni-cta">Explore →</span>
             </button>`
           )
           .join("")}</div>
@@ -64,21 +61,6 @@
         b.addEventListener("pointerleave", () => U.hover === i && (U.hover = -1));
         b.addEventListener("blur", () => U.hover === i && (U.hover = -1));
         b.addEventListener("click", () => kit.onArea(i));
-      });
-      syncTiles();
-      if (U.open >= 0) {
-        box.classList.add("is-area");
-        renderArea(U.open);
-        box.querySelector(".wm-uni-area").hidden = false;
-      }
-    }
-
-    function syncTiles() {
-      tiles.forEach((b, i) => {
-        const state = kit.areaState(i);
-        b.disabled = state === "locked";
-        b.dataset.state = state;
-        b.querySelector(".wm-uni-cta").textContent = { done: "Explored", open: "Start here", locked: "" }[state];
       });
     }
 
@@ -96,22 +78,24 @@
       sec.setAttribute("aria-label", a.division);
       sec.innerHTML = `
         <div class="wm-uni-copy">
-          <p class="wm-uni-count">Division ${i + 1} of ${U.n}</p>
+          <button type="button" class="wm-uni-back">← All four areas</button>
           <h2 tabindex="-1">${esc(a.division)}</h2>
           <p class="wm-uni-tag">${esc(a.tagline)}</p>
           <div class="wm-uni-steps" role="tablist" aria-label="${esc(a.division)} steps">${a.steps
             .map((s, n) => `<button type="button" role="tab" class="wm-uni-stepbtn" data-s="${n}"><span>${n + 1}</span>${esc(s.title)}</button>`)
             .join("")}</div>
           <div class="wm-uni-step" role="tabpanel" aria-live="polite"></div>
-          <div class="wm-uni-films"></div>
+          ${a.journeys ? `<p class="wm-uni-count">Choose a journey</p>` : ""}
+          <div class="wm-uni-films${a.journeys ? " is-journeys" : ""}"></div>
         </div>`;
+      sec.querySelector(".wm-uni-back").addEventListener("click", () => kit.onArea(-1));
       sec.querySelectorAll("[data-s]").forEach((b) => b.addEventListener("click", () => kit.onStep(i, Number(b.dataset.s))));
       setStep(U.step);
     }
 
     /* ---------- area experiences ---------- */
 
-    const mods = {};
+    let mods = {};
     function mod(a) {
       if (!global.WatersAreas?.[a.id]) return null;
       if (!mods[a.id]) mods[a.id] = global.WatersAreas[a.id]({ ...kit, SIM, worlds: WORLDS });
@@ -125,9 +109,7 @@
       box.querySelectorAll("[data-s]").forEach((b) => {
         const k = Number(b.dataset.s);
         b.classList.toggle("is-on", k === n);
-        b.classList.toggle("is-done", k !== n && kit.stepOpen(i, k));
         b.setAttribute("aria-selected", String(k === n));
-        b.disabled = !kit.stepOpen(i, k);
       });
       renderStep();
     }
@@ -141,14 +123,16 @@
         ${m ? m.controls(U.step) : ""}
         <p class="wm-uni-try"><i aria-hidden="true"></i>${esc(s.try)}</p>`;
       m?.wire(el, renderStep);
-      const films = s.films || a.films;
+      const films = a.journeys ? a.journeys.filter((j) => j.step === U.step) : s.films || a.films;
       const row = box.querySelector(".wm-uni-films");
       row.innerHTML = films
         .map(
           (f, n) => `<button type="button" class="wm-uni-film" data-f="${n}"><i aria-hidden="true"></i><span><strong>${esc(f.label)}</strong><small>${esc(f.what)}</small></span></button>`
         )
         .join("");
-      row.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => kit.onFilm(films[Number(b.dataset.f)].track)));
+      row.querySelectorAll("[data-f]").forEach((b) =>
+        b.addEventListener("click", () => kit.onFilm(films[Number(b.dataset.f)].track))
+      );
     }
 
     function expRect() {
@@ -175,6 +159,7 @@
 
     function closeArea(instant) {
       if (U.open < 0) return;
+      const tile = tiles[U.open];
       U.open = -1;
       if (instant) {
         U.x = 0;
@@ -182,15 +167,16 @@
       }
       box.classList.remove("is-area");
       box.querySelector(".wm-uni-area").hidden = true;
+      if (!instant) tile.focus({ preventScroll: true });
     }
 
     // -1 is the overview.
     function show(i, n) {
+      box.inert = false;
       U.step = n;
       if (i < 0) closeArea();
       else if (i !== U.open) openArea(i);
       else setStep(n);
-      syncTiles();
     }
 
     /* ---------- layout ---------- */
@@ -717,6 +703,7 @@
       draw,
       show,
       leave() {
+        box.inert = true;
         closeArea(true);
         U.hover = -1;
       },

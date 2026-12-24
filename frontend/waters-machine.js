@@ -1,6 +1,4 @@
-/* What is Waters? — the kiosk story. It plays an introduction, then guides the visitor through a fixed
-   list of stops (see buildStops): what Waters does, why it matters, and the four divisions one step at a
-   time. Next, a swipe, the wheel and the arrow keys all move exactly one stop; nothing can be skipped to. */
+/* What is Waters? — paced introduction and films, free-choice science explorer. */
 
 (function () {
   const root = document.getElementById("wm");
@@ -42,12 +40,14 @@
   const els = {
     panel: $(".wm-panel"),
     path: $(".wm-path"),
-    guide: $(".wm-guide"),
+    auto: $(".wm-auto"),
+    position: $(".wm-position"),
     back: $(".wm-guide-back"),
     next: $(".wm-guide-next"),
     finale: $(".wm-finale"),
     sources: $(".wm-sources"),
   };
+  const pace = window.createKioskPace(els.auto);
 
   const ORDER = ["science", "impact", "technology"];
   const LAYOUT = {
@@ -56,8 +56,6 @@
     impact: { pos: [2.4, 0.2, 0.3], zoom: 1.2 },
   };
   const SECTIONS = ["Introduction", "What Waters does", "Explore the science"];
-  const NAV_LOCK_MS = 650; // one press or flick is one stop
-  const HOME_AFTER_MS = 10000; // the last screen makes way for the next visitor
 
   const fib = (n) =>
     Array.from({ length: n }, (_, i) => {
@@ -90,11 +88,10 @@
     active: null,
     stops: [],
     at: -1,
-    seen: -1,
-    navLock: 0,
+    elapsed: 0,
+    overview: -1,
     finale: false,
     finaleShown: false,
-    homeTimer: 0,
     assemble: 0,
     closing: 0,
     area: -1,
@@ -585,14 +582,8 @@
       root,
       cursor: (c) => (canvas.style.cursor = c),
       onFilm: enterRide,
-      onArea: (i) => goTo(firstStop(i)),
+      onArea: (i) => goTo(i < 0 ? S.overview : firstStop(i)),
       onStep: (i, n) => goTo(firstStop(i) + n),
-      areaState: (i) => {
-        const first = firstStop(i);
-        const last = first + S.stops.filter((q) => q.area === i).length - 1;
-        return S.seen > last ? "done" : first <= S.seen + 1 ? "open" : "locked";
-      },
-      stepOpen: (i, n) => firstStop(i) + n <= S.seen,
     });
   }
 
@@ -678,22 +669,20 @@
     impact: (P, a, k) => drawImpact(P, a, k),
   };
 
-  /* ---------- prologue: a short film that plays by itself, then hands over to chapter 01 ---------- */
+  /* ---------- introduction: one stop per scene ---------- */
 
-  // Times are in film seconds. Each beat is [fade in from, fully in, hold until, gone by].
-  const FILM_END = 80;
-  const FILM_RATE = 1.25; // how fast the times below are played: 80 of them take 64 seconds
+  // [start, text revealed, resting frame] on the particle timeline below.
   const OPEN_BEATS = {
-    drink: [-1, 0, 17, 18.2],
-    within: [19.2, 20.2, 24.6, 25.6],
-    puzzle: [26, 27, 35, 36],
-    analytical: [36.4, 37.2, 43.4, 44],
-    bio: [44.4, 45.2, 51, 51.6],
-    dx: [52, 52.8, 58.6, 59.2],
-    mat: [59.6, 60.4, 66.2, 66.8],
-    together: [67.2, 68, 70.8, 71.4],
-    benefits: [71.6, 72.4, 75, 75.6],
-    waters: [75.8, 76.8, 78.8, 79.6],
+    drink: [0, 0.8, 1],
+    within: [19.2, 20.2, 24.6],
+    puzzle: [26, 27, 28.25], // title, mixed pile, separated groups
+    analytical: [36.4, 37.2, 43.4],
+    bio: [44.4, 45.2, 51],
+    dx: [52, 52.8, 58.6],
+    mat: [59.6, 60.4, 66.2],
+    together: [67.2, 68, 70.8],
+    benefits: [71.6, 72.4, 75],
+    waters: [75.8, 76.8, 78.8],
   };
   // The particles behind the words: each keyframe is a formation held over [a, b].
   // Camera: `zoom` and vertical offset `sy` (fraction of height).
@@ -718,7 +707,6 @@
   const OPEN_N = OPEN_DOTS.length;
   const OPEN_PER_MOL = OPEN_N / 4;
   const sm = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
-  const win = (p, [a, b, c, d]) => (p <= a || p >= d ? 0 : p < b ? sm((p - a) / (b - a)) : p <= c ? 1 : 1 - sm((p - c) / (d - c)));
   const mixC = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
   const rotX = ([x, y, z], a) => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
   const rotY = ([x, y, z], a) => [x * Math.cos(a) + z * Math.sin(a), y, -x * Math.sin(a) + z * Math.cos(a)];
@@ -909,7 +897,6 @@
 
   const OP = { p: 0, age: 0, after: 0, shock: false, ripples: [], flash: [-9, -9, -9, -9], st: { A: 0, B: 0, e: 0 } };
   const opEls = {
-    box: $(".wm-open"),
     lines: [...root.querySelectorAll(".wm-open [data-beat]")],
   };
 
@@ -937,91 +924,7 @@
   }
   opEls.lines.forEach((el) => splitWords(el.classList.contains("wm-open-scene") ? el.querySelector(".wm-scene-h") : el));
 
-  // The drink scene: a person drinks, the H2O follows the water into the body, the camera follows
-  // the molecules, and they fan out into the four everyday places Waters' science reaches.
-  const DRINK = (() => {
-    const scene = $(".wm-drink");
-    if (!scene) return null;
-    const stage = $(".wm-dk-stage", scene);
-    const cv = $(".wm-dk-mol", scene);
-    const ctx = cv.getContext("2d");
-    const icons = [...scene.querySelectorAll(".wm-dk-row svg")];
-    let seedN = 11;
-    const rnd = () => ((seedN = (seedN * 16807) % 2147483647) / 2147483647);
-    const mols = Array.from({ length: 44 }, (_, i) => ({
-      u: rnd(), g: i % 4, rot: rnd() * TAU, spin: (rnd() - 0.5) * 1.6, ph: rnd() * TAU, cx: (rnd() - 0.5) * 2, cy: (rnd() - 0.5) * 2, w: 0.35 + rnd() * 0.5,
-    }));
-    const ease = (x) => x * x * (3 - 2 * x);
-    const lerp = (a, b, t) => a + (b - a) * t;
-    let S0 = 0;
-    let raf = 0;
-    let dpr = 1;
-    function molecule(x, y, rot, sc, a) {
-      ctx.globalAlpha = a;
-      const o = 4.4 * sc;
-      for (const d of [-0.92, 0.92]) {
-        ctx.beginPath();
-        ctx.arc(x + Math.cos(rot + d) * o * 1.35, y + Math.sin(rot + d) * o * 1.35, o * 0.56, 0, TAU);
-        ctx.fillStyle = "#eaf4ff";
-        ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.arc(x, y, o, 0, TAU);
-      ctx.fillStyle = "#60d6ff";
-      ctx.shadowColor = "#60d6ff";
-      ctx.shadowBlur = 10 * sc;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-    function draw(now) {
-      const s = S0;
-      const t = reduce ? 0 : now / 1000;
-      window.watersDrink3D?.set(s, now);
-      const box = cv.getBoundingClientRect();
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      if (Math.round(box.width * dpr) !== cv.width || Math.round(box.height * dpr) !== cv.height) {
-        cv.width = Math.round(box.width * dpr);
-        cv.height = Math.round(box.height * dpr);
-      }
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, box.width, box.height);
-      const fan = clamp((s - 0.58) / 0.12, 0, 1);
-      const show = clamp((s - 0.47) / 0.04, 0, 1);
-      if (show <= 0 || fan >= 1) return;
-      const sb = stage.getBoundingClientRect();
-      const c3 = window.watersDrink3D?.core();
-      const origin = c3 ? [c3[0] + sb.left - box.left, c3[1] + sb.top - box.top] : [box.width * 0.7, box.height * 0.55];
-      const targets = icons.map((ic) => {
-        const r = ic.getBoundingClientRect();
-        return [r.left + r.width / 2 - box.left, r.top + r.height / 2 - box.top];
-      });
-      mols.forEach((q) => {
-        const f = ease(clamp(fan * 1.5 - q.u * 0.5, 0, 1));
-        const start = [origin[0] + q.cx * 70 + Math.cos(t * q.w + q.ph) * 6, origin[1] + q.cy * 90 + Math.sin(t * q.w + q.ph) * 6];
-        const [tx, ty] = targets[q.g];
-        const a = 1 - ease(clamp((f - 0.7) / 0.3, 0, 1));
-        if (a <= 0.01) return;
-        const pt = [lerp(start[0], tx, f), lerp(start[1], ty, f) - Math.sin(f * Math.PI) * 40];
-        molecule(pt[0], pt[1], q.rot + t * q.spin, lerp(1.3, 0.8, f), a * show);
-      });
-      ctx.globalAlpha = 1;
-    }
-    function loop(now) {
-      raf = 0;
-      if (!(scene._k > 0)) return;
-      draw(now);
-      if (!reduce) raf = requestAnimationFrame(loop);
-    }
-    // Fetched while the front page is up, so she is ready when the film starts.
-    window.addEventListener("load", () => window.watersDrink3D?.mount(stage));
-    return (s) => {
-      S0 = s;
-      if (reduce) draw(performance.now());
-      else if (!raf) raf = requestAnimationFrame(loop);
-    };
-  })();
-
-  // One pile that sorts itself into four colour groups.
+  // The two puzzle positions are separate stops within scene 3.
   const JIGSAW = (() => {
     const svg = $(".wm-sep-svg");
     if (!svg) return null;
@@ -1212,17 +1115,26 @@
     return { w: [d[0] * 0.14, d[1] * 0.14, d[2] * 0.14], col: C.cyan, size: 0.01, a: 1 };
   }
 
-  function startOpening() {
-    S.opening = true;
-    resize();
-    Object.assign(OP, { p: 0, age: 0, after: 0, shock: false, ripples: [], flash: [-9, -9, -9, -9], st: stageAt(0) });
-    root.classList.add("is-opening");
-    S.zoom = 1.4;
-    S.shift = 0;
-    S.cam = [0, 0, 0];
-    S.hud = 0.3;
-    opEls.lines.forEach((el) => (el._k = -1));
-    root.focus({ preventScroll: true });
+  function showBeat(beat, forward) {
+    const [start, reveal, rest] = OPEN_BEATS[beat];
+    const end = beat === "puzzle" && forward ? reveal : rest;
+    if (!S.opening) {
+      S.opening = true;
+      S.active = null;
+      S.uniK = 0;
+      renderPanel();
+      resize();
+      root.classList.add("is-opening");
+      OP.age = 0;
+      S.zoom = 1.4;
+      S.shift = S.shiftY = 0;
+      S.cam = [0, 0, 0];
+      S.hud = 0.3;
+    }
+    const p = reduce || (beat === "puzzle" && !forward) ? end : start;
+    Object.assign(OP, { p, end, after: 0, shock: false, ripples: [], flash: [-9, -9, -9, -9], st: stageAt(p) });
+    opEls.lines.forEach((el) => setOpenK(el, Number(el.dataset.beat === beat)));
+    syncOpening();
   }
 
   function endOpening() {
@@ -1232,30 +1144,23 @@
     OP.after = 1;
     root.classList.remove("is-opening");
     S.assemble = 0.55;
-    S.wheelAcc = 0;
-    S.quietUntil = performance.now() + 900;
-    S.touchY = null;
-    goTo(0);
+    opEls.lines.forEach((el) => setOpenK(el, 0));
   }
 
   function tickOpening(dt) {
     OP.age += dt;
     OP.ripples.forEach((r) => (r.t += dt));
     OP.ripples = OP.ripples.filter((r) => r.t < 1.8);
-    // Hold the first frame until the character has loaded, but never leave a visitor waiting for her.
-    const loading = !window.watersDrink3D || window.watersDrink3D.loading;
-    if (loading && OP.p === 0 && OP.age < 6) return;
-    OP.p += dt * FILM_RATE;
+    if (OP.p === OP.end) return;
+    const delta = OP.end - OP.p;
+    OP.p = Math.abs(delta) <= dt * 1.25 ? OP.end : OP.p + Math.sign(delta) * dt * 1.25;
     OP.st = stageAt(OP.p);
-    if (OP.p >= FILM_END) endOpening();
+    syncOpening();
   }
 
   function kfCamera(K) {
     if (S.narrow) return { zoom: K.s === "core" ? 0.78 : K.zoom * 1.85, sy: -0.04 };
-    if (K.s !== "core") return K;
-    // Ease to chapter 01's framing as the film ends.
-    const out = sm((OP.p - FILM_END + 1.4) / 1.4);
-    return { zoom: lerp(K.zoom, 1, out), sy: lerp(K.sy, 0, out) };
+    return K;
   }
 
   function openingCamera() {
@@ -1814,38 +1719,44 @@
     glow(c.x, c.y, 0.6 * c.s, C.cyan, 0.55 * OP.after);
   }
 
-  // --k: visibility, --r: word reveal (entering), --x: exit drift (leaving). All follow the film's clock.
-  function setOpenK(el, k, r = 1, x = 0) {
-    const v = Math.round(clamp(k, 0, 1) * 1000) / 1000;
-    const rv = Math.round(clamp(r, 0, 1) * 1000) / 1000;
-    const xv = Math.round(clamp(x, 0, 1) * 1000) / 1000;
-    if (el._k === v && el._r === rv && el._x === xv) return;
-    el._k = v;
-    el._r = rv;
-    el._x = xv;
-    el.style.setProperty("--k", v);
-    el.style.setProperty("--r", rv);
-    el.style.setProperty("--x", xv);
-    el.style.visibility = v <= 0.001 ? "hidden" : "visible";
+  function setOpenK(el, visible) {
+    el.style.setProperty("--k", visible);
+    el.style.visibility = visible ? "visible" : "hidden";
   }
 
   function syncOpening() {
-    const p = OP.p;
-    opEls.lines.forEach((el) => {
-      const W = OPEN_BEATS[el.dataset.beat];
-      const k = win(p, W);
-      const rising = p <= W[2];
-      setOpenK(el, rising ? (k > 0 ? 1 : 0) : k, rising ? k : 1, rising ? 0 : 1 - k);
-      if (el.classList.contains("wm-open-scene") && k > 0) {
-        const hold = clamp((p - W[1]) / (W[2] - W[1]), 0, 1);
-        el.style.setProperty("--s", hold.toFixed(3));
-        if (el.dataset.beat === "drink") DRINK?.(hold);
-        if (el.dataset.beat === "puzzle") JIGSAW?.(reduce ? 1 : clamp((hold - 0.08) / 0.5, 0, 1));
-      }
-    });
+    const el = opEls.lines[S.at];
+    const [start, reveal, end] = OPEN_BEATS[el.dataset.beat];
+    el.style.setProperty("--r", sm((OP.p - start) / (reveal - start)).toFixed(3));
+    if (el.dataset.beat === "puzzle") {
+      const hold = clamp((OP.p - reveal) / (end - reveal), 0, 1);
+      el.style.setProperty("--s", hold.toFixed(3));
+      JIGSAW?.(hold);
+    }
   }
 
   /* ---------- frame ---------- */
+
+  // Both puzzle views get reading time. The explorer waits for an explicit choice.
+  const seconds = {
+    drink: 8, within: 6, puzzle: 4, analytical: 7, bio: 7, dx: 7, mat: 7,
+    together: 4, benefits: 4, waters: 4, science: 9, impact: 9,
+  };
+
+  function isPlaying() {
+    if (S.ride) return window.WatersRide.isPlaying();
+    return S.open && S.at < S.overview && pace.auto && els.sources.hidden;
+  }
+
+  function playStory(dt) {
+    if (S.at >= S.overview || pace.blocked || !els.sources.hidden) return;
+    const stop = S.stops[S.at];
+    const elapsed = pace.elapsed(dt);
+    if (S.opening) tickOpening(elapsed);
+    if (!pace.auto) return;
+    S.elapsed += elapsed;
+    if (S.elapsed >= seconds[stop.beat || stop.chapter]) step(1);
+  }
 
   function targets() {
     if (S.opening) {
@@ -1885,7 +1796,8 @@
 
   function frame(time) {
     if (!S.open) return;
-    const dt = S.last ? Math.min(0.05, (time - S.last) / 1000) : 0.016;
+    const elapsed = S.last ? Math.min(0.25, (time - S.last) / 1000) : 0.016;
+    const dt = Math.min(0.05, elapsed);
     S.last = time;
     const speed = reduce ? 0.25 : 1;
     S.t += dt * speed;
@@ -1897,7 +1809,7 @@
     if (S.ride) return;
 
     S.uniK = lerp(S.uniK, uniOn() ? 1 : 0, Math.min(1, dt * (reduce ? 8 : 1.6)));
-    if (S.opening) tickOpening(dt);
+    playStory(elapsed);
     targets();
     const k6 = Math.min(1, dt * 5);
     [...ORDER, "core"].forEach((id) => {
@@ -1927,7 +1839,6 @@
       S.uni?.draw(dt, 0);
       drawOpening();
       ctx.globalCompositeOperation = "source-over";
-      syncOpening();
       S.raf = requestAnimationFrame(frame);
       return;
     }
@@ -1960,10 +1871,11 @@
     return S.data?.components.find((c) => c.id === id);
   }
 
-  // One flat list in telling order. `section` is the part of the path it belongs to; `name` is what Next calls it.
+  // Each division branches from the overview and returns there after its last step.
   function buildStops() {
     const areas = comp("technology").universe.areas;
     S.stops = [
+      ...opEls.lines.map((el) => ({ chapter: "intro", section: 0, beat: el.dataset.beat })),
       { chapter: "science", section: 1, name: "What Waters does" },
       { chapter: "impact", section: 1, name: "Why it matters" },
       { chapter: "technology", section: 2, area: -1, name: "Explore the science" },
@@ -1972,6 +1884,7 @@
       ),
       { chapter: "finale", section: 3, name: "Finish" },
     ];
+    S.overview = S.stops.findIndex((x) => x.area === -1);
     els.path.innerHTML = SECTIONS.map((name) => `<li><span>${esc(name)}</span><i></i></li>`).join("");
     els.sources.querySelector(".wm-sources-list").innerHTML = S.data.sources
       .map((x) => `<li>${esc(x.label)}<span>${esc(new URL(x.url).hostname.replace(/^www\./, ""))}</span></li>`)
@@ -1980,27 +1893,31 @@
 
   const firstStop = (area) => S.stops.findIndex((x) => x.area === area && !x.step);
 
-  // From the overview of the divisions, Next resumes at the first one not finished yet.
-  function nextStop() {
-    if (S.stops[S.at]?.area !== -1) return S.at + 1;
-    const open = S.stops.find((x, i) => i > S.seen && i > S.at);
-    if (!open) return S.stops.length - 1;
-    return open.area >= 0 ? firstStop(open.area) : S.stops.indexOf(open);
+  function adjacent(dir) {
+    const stop = S.stops[S.at];
+    if (stop.chapter === "finale") return dir < 0 ? S.overview : S.at;
+    if (S.at === S.overview) return dir < 0 ? S.at - 1 : S.stops.length - 1;
+    if (stop.area >= 0 && S.stops[S.at + dir]?.area !== stop.area) return S.overview;
+    return S.at + dir;
   }
 
   function goTo(i) {
     const stop = S.stops[i];
-    if (!stop || i > Math.max(S.seen, S.at) + 1) return;
+    if (!stop || i === S.at) return;
     const forward = i >= S.at;
     if (S.finale) leaveFinale();
+    if (S.active === "technology" && stop.chapter !== "technology") S.uni.leave();
+    if (S.opening && !stop.beat) endOpening();
+    els.sources.hidden = true;
+    S.elapsed = 0;
+    pace.clearBoost();
     S.at = i;
-    S.seen = Math.max(S.seen, i);
-    if (stop.chapter === "finale") {
-      S.uni?.leave();
+    if (stop.beat) {
+      showBeat(stop.beat, forward);
+    } else if (stop.chapter === "finale") {
       enterFinale();
     } else {
       if (S.active !== stop.chapter) {
-        if (S.active === "technology") S.uni?.leave();
         S.active = stop.chapter;
         S.area = -1;
         renderPanel(forward);
@@ -2011,12 +1928,24 @@
   }
 
   function step(dir) {
-    const now = performance.now();
-    if (S.opening || S.at < 0 || now < S.navLock) return;
-    const i = dir > 0 ? nextStop() : S.at - 1;
-    if (i < 0 || i >= S.stops.length) return;
-    S.navLock = now + NAV_LOCK_MS;
-    goTo(i);
+    if (S.stops[S.at].beat === "puzzle") {
+      const [, mixed, separated] = OPEN_BEATS.puzzle;
+      const target = dir > 0 ? separated : mixed;
+      if (OP.end !== target) {
+        S.elapsed = 0;
+        pace.clearBoost();
+        OP.end = target;
+        if (reduce) {
+          OP.p = target;
+          OP.st = stageAt(target);
+          syncOpening();
+        }
+        syncGuide();
+        return;
+      }
+    }
+    if (S.at === 0 && dir < 0) return close();
+    goTo(adjacent(dir));
   }
 
   function syncGuide() {
@@ -2024,9 +1953,18 @@
     root.classList.toggle("is-universe", uniOn());
     root.classList.toggle("is-finale", S.finale);
     if (!stop) return;
-    els.back.disabled = S.at === 0;
+    els.back.textContent = S.at === 0 ? "Back to start" : "Back";
+    els.auto.hidden = S.at >= S.overview;
+    els.position.hidden = !S.opening;
+    els.position.textContent = S.opening ? `${S.at + 1} / ${opEls.lines.length}` : "";
     els.next.hidden = S.finale;
-    if (!S.finale) els.next.querySelector("span").textContent = `Next: ${S.stops[nextStop()].name}`;
+    if (!S.finale) {
+      const next = S.stops[adjacent(1)];
+      const mixed = stop.beat === "puzzle" && OP.end === OPEN_BEATS.puzzle[1];
+      els.next.querySelector("span").textContent = mixed ? "Separate" : next.beat ? "Next"
+        : next.area === -1 && stop.area >= 0 ? "All four areas"
+        : next.chapter === "finale" ? "Finish" : `Next: ${next.name}`;
+    }
     [...els.path.children].forEach((li, n) => {
       const mine = S.stops.map((x, i) => [x, i]).filter(([x]) => x.section === n);
       const first = mine.length ? mine[0][1] : -1;
@@ -2101,11 +2039,9 @@
     S.endOrb?.start();
     S.endOrb?.setThinking(true);
     setTimeout(() => S.endOrb?.setThinking(false), 1200);
-    S.homeTimer = setTimeout(close, HOME_AFTER_MS);
   }
 
   function leaveFinale() {
-    clearTimeout(S.homeTimer);
     S.finale = false;
     S.finaleShown = false;
     els.finale.classList.remove("is-show");
@@ -2139,18 +2075,25 @@
   }
 
   function onWheel(e) {
-    if (S.opening) return e.preventDefault();
-    if (e.target.closest(".wm-sources")) return;
+    if (e.target.closest(".wm-sources, .wm-uni-copy, input")) return;
     e.preventDefault();
+    if (pace.blocked || !els.sources.hidden) return;
+    const delta = e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? S.h : 1);
+    if (delta > 0 && isPlaying()) {
+      pace.accelerate(delta);
+      S.wheelAcc = 0;
+      return;
+    }
+    // A fast scroll arriving at the menu must never select Finish.
+    if (delta > 0 && S.at === S.overview) return;
     const now = performance.now();
-    // One gesture is one stop: ignore the rest of it, momentum included, until it pauses. The same goes for a gesture
-    // already under way when the prologue hands over.
+    // Ignore momentum until the gesture pauses.
     if (now < S.quietUntil) {
       S.quietUntil = Math.max(S.quietUntil, now + 320);
       S.wheelAcc = 0;
       return;
     }
-    S.wheelAcc += e.deltaY;
+    S.wheelAcc += delta;
     if (Math.abs(S.wheelAcc) > 40) {
       step(S.wheelAcc > 0 ? 1 : -1);
       S.wheelAcc = 0;
@@ -2160,18 +2103,11 @@
 
   function onKey(e) {
     if (!S.open || S.ride) return;
-    if (S.opening) {
-      // Staff shortcut: there is no on-screen skip.
-      if (e.key === "Escape") {
-        e.preventDefault();
-        endOpening();
-      }
-      return;
-    }
     if (e.repeat) return;
     if (e.key === "Escape") {
       e.preventDefault();
       if (!els.sources.hidden) els.sources.hidden = true;
+      else if (uniOn() && S.at !== S.overview) goTo(S.overview);
       else close();
     } else if (["ArrowRight", "ArrowDown", "PageDown"].includes(e.key) && !e.target.closest("input, textarea")) {
       e.preventDefault();
@@ -2213,13 +2149,10 @@
   root.addEventListener(
     "touchend",
     (e) => {
-      if (S.opening) {
-        S.touchY = null;
-        return;
-      }
-      if (S.touchY === null || e.target.closest(".wm-sources, input")) return;
+      if (S.touchY === null || e.target.closest(".wm-sources, .wm-uni-copy, input")) return;
       const dy = S.touchY - (e.changedTouches[0]?.clientY ?? S.touchY);
-      if (Math.abs(dy) > 50) step(dy > 0 ? 1 : -1);
+      if (dy > 50 && isPlaying()) pace.accelerate(dy);
+      else if (Math.abs(dy) > 50) step(dy > 0 ? 1 : -1);
       S.touchY = null;
     },
     { passive: true }
@@ -2246,19 +2179,18 @@
     buildStops();
     buildFinale();
     makeUniverse();
-    S.uni?.setData(comp("technology").universe);
   }
 
   /* Every visitor starts from a clean state. Call after load() has resolved. */
   function begin() {
+    pace.reset();
     leaveFinale();
     S.uni?.leave();
-    Object.assign(S, { uniK: 0, active: null, at: -1, seen: -1, navLock: 0, area: -1, assemble: 0, closing: 0, last: 0 });
-    renderPanel();
+    Object.assign(S, { uniK: 0, active: null, at: -1, area: -1, assemble: 0, closing: 0, last: 0,
+      wheelAcc: 0, quietUntil: 0, touchY: null });
     S.uni?.setData(comp("technology").universe);
-    syncGuide();
-    if (opEls.box) startOpening();
-    else goTo(0);
+    goTo(0);
+    root.focus({ preventScroll: true });
     cancelAnimationFrame(S.raf);
     S.raf = requestAnimationFrame(frame);
   }
@@ -2278,7 +2210,7 @@
   function close() {
     if (!S.open) return;
     S.open = false;
-    clearTimeout(S.homeTimer);
+    leaveFinale();
     cancelAnimationFrame(S.raf);
     leaveRide();
     S.opening = false;
@@ -2291,6 +2223,6 @@
     S.opts.onClose?.();
   }
 
-  window.watersMachine = { load, open, close };
+  window.watersMachine = { load, open, close, isPlaying };
 
 })();

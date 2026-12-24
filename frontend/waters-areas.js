@@ -100,7 +100,7 @@
     const RATE = 15;
     const HOLD = 3.4;
     const SPEC = { x: 130, y: 545, w: 740, h: 170 };
-    const st = { T: 0, stage: 0, emph: [1, 0], sel: 0, prev: 0, selT: -9, auto: true, bars: [0, 0, 0], el: null };
+    const st = { T: 0, stage: 0, sel: 0, prev: 0, selT: -9, auto: true, bars: [0, 0, 0], el: null };
     const cols = () => [C.cyan, C.violet, C.mint];
 
     function select(i) {
@@ -207,7 +207,6 @@
       draw(dt, R, a) {
         const d = dt * (K.reduce ? 0.35 : 1);
         st.T += d;
-        st.emph = B.fade(st.emph, st.stage, dt);
         if (st.stage === 1) {
           if (st.auto && st.T - st.selT > HOLD) {
             if (st.sel === 2) st.bars = [0, 0, 0];
@@ -218,8 +217,8 @@
         B.fit(R);
         B.begin();
         ctx.globalCompositeOperation = "lighter";
-        drawSeparate(a * st.emph[0]);
-        drawIdentify(a * st.emph[1]);
+        if (st.stage === 0) drawSeparate(a);
+        else drawIdentify(a);
         B.end();
       },
       click() {

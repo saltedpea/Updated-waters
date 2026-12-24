@@ -88,3 +88,28 @@ body.kiosk {
 .kiosk .wm-sources ul { padding: 0; list-style: none; }
 .kiosk .wm-sources li { font-size: 0.85rem; line-height: 1.4; }
 .kiosk .wm-sources li span { display: block; }
+
+/* Leave the bottom row clear for story controls on short landscape displays. */
+@media (max-height: 820px), (max-width: 1200px) {
+  .wm-guide { bottom: 1rem; }
+  .wm-guide button, .wr-nav button { min-height: 3rem; padding-inline: 1.1rem; font-size: 1rem; }
+  .wr-corner, .wr-chap { font-size: 11px; letter-spacing: 0.1em; }
+  .wm-uni-copy { gap: 0.65rem; }
+  .wm-uni-step { padding: 0.8rem 1rem; gap: 0.45rem; }
+  .wm-uni-stepbtn { padding-inline: 0.45rem 0.7rem; gap: 0.35rem; }
+  .wm-uni-films.is-journeys .wm-uni-film { gap: 0.55rem; padding: 0.55rem; }
+  .wm-uni-films.is-journeys small { display: none; }
+  .wm-dk-row li > div { padding: 1rem 0.75rem; gap: 0.4rem; }
+}
+@media (max-width: 1000px) {
+  .wm-uni-legend { display: none; }
+  .wm-uni-tile { padding: 1rem; }
+  .wm-uni-steps { flex-wrap: wrap; }
+  .wm-uni-copy h2 { white-space: normal; }
+  .wm-uni-film { padding-inline: 0.5rem; gap: 0.5rem; }
+  .wm-uni-film small { display: none; }
+  .wm-guide { gap: 0.4rem; left: 1rem; right: 1rem; }
+  .wm-guide button, .wr-nav button { padding-inline: 0.85rem; font-size: 0.92rem; }
+  .wm-sep-cap { max-width: 46vw; }
+  .wr-chap { max-width: 38vw; text-align: right; }
+}

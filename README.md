@@ -74,9 +74,17 @@ The kiosk is designed for **landscape** screens and needs no internet once insta
 Leave the server on its default address (`127.0.0.1`). The other APIs have no sign-in, so do not
 expose the port to the venue network.
 
-If a visitor walks away, the story asks "Still exploring?" after 75 quiet seconds (twice that during
-a film) and returns to the front page 15 seconds later. Change the wait with `/?idle=120`.
-The last screen of the story returns to the front page by itself after 10 seconds.
+The introduction and films advance automatically. Scroll forward or swipe up to speed up
+temporarily. **Next** jumps ahead; **Back** returns to the previous step. Turn **Auto** off
+to hold each scene until the next input (the default with reduced motion). In the puzzle,
+**Separate** reveals the sorted pieces. Choices and hands-on activities wait for input.
+
+Choose any of the four science areas. In Analytical Sciences, **Separate** shows Liquid
+Chromatography (LC) journeys and **Identify** shows Mass Spectrometry (MS) journeys.
+Use **All four areas** to return to the menu. The final screen waits for a choice.
+
+When playback is waiting for input, the story asks "Still exploring?" after 75 quiet seconds
+(twice that in a film) and returns to the front page 15 seconds later. Change the wait with `/?idle=120`.
 
 ## Layer 4 API
 

@@ -1,8 +1,8 @@
 """What is Waters? — content for the conference kiosk.
 
-A visitor meets three chapters in a fixed order: the introduction (which plays by itself),
-what Waters does and why it matters, then the science. Company facts come only from public
-Waters sources (listed in SOURCES).
+Visitors step through the introduction, what Waters does and why it matters, then explore
+the four science areas in any order. Company facts come only from public Waters sources
+(listed in SOURCES).
 """
 
 from __future__ import annotations
@@ -49,8 +49,8 @@ IMPACT = {
 TECHNOLOGY = {"id": "technology", "universe": UNIVERSE}
 
 FINALE = {
-    "line": "Now you know Waters, right?",
-    "sub": "Every day, labs around the world use Waters technology to find out what's inside.",
+    "line": "This is Waters.",
+    "sub": "Accelerating the benefits of pioneering science.",
 }
 
 

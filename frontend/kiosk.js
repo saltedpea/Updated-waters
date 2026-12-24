@@ -51,7 +51,11 @@
       if (left <= 0) machine.close();
       return;
     }
-    if (story.classList.contains("is-opening")) return; // the prologue plays by itself and moves on
+    // A visitor watching a paced sequence isn't idle. Start counting at a choice or pause.
+    if (machine.isPlaying()) {
+      quiet = 0;
+      return;
+    }
     quiet += 1;
     if (quiet >= IDLE * (story.classList.contains("is-ride") ? FILM_FACTOR : 1)) ask();
   }, 1000);

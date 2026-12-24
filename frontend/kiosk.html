@@ -6,8 +6,8 @@
   <title>What is Waters?</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="/static/fonts/fonts.css?v=1" />
-  <link rel="stylesheet" href="/static/style.css?v=144" />
-  <link rel="stylesheet" href="/static/kiosk.css?v=6" />
+  <link rel="stylesheet" href="/static/style.css?v=147" />
+  <link rel="stylesheet" href="/static/kiosk.css?v=8" />
 </head>
 <body class="kiosk">
   <section class="at" id="attract" aria-label="What is Waters?">
@@ -31,15 +31,12 @@
       </div>
     </header>
 
-    <section class="wm-open" aria-label="Prologue">
+    <section class="wm-open" aria-label="Introduction">
       <section class="wm-open-scene wm-drink" data-beat="drink" aria-label="Drank a glass of water today? You've met Waters.">
         <div class="wm-dk-copy">
-          <p class="wm-scene-kick">Closer than you think</p>
           <h2 class="wm-scene-h">Drank a glass of water today?</h2>
+          <p class="wm-dk-mid">You've already met <em>Waters.</em></p>
         </div>
-        <div class="wm-dk-stage" aria-hidden="true"></div>
-        <canvas class="wm-dk-mol" aria-hidden="true"></canvas>
-        <p class="wm-dk-mid">You've already met <em>Waters.</em></p>
         <ol class="wm-dk-row">
           <li style="--i:0"><div>
             <svg viewBox="0 0 160 160" aria-hidden="true"><path class="ln" d="M46 24h68l-9 112a8 8 0 0 1-8 7H63a8 8 0 0 1-8-7z"/><g clip-path="url(#wm-dk-cup)"><path class="wt wm-dk-wave" d="M20 64q15-8 30 0t30 0 30 0 30 0 30 0V150H20z"/></g><clipPath id="wm-dk-cup"><path d="M46 24h68l-9 112a8 8 0 0 1-8 7H63a8 8 0 0 1-8-7z"/></clipPath><circle class="bub" cx="70" cy="120" r="3"/><circle class="bub" cx="88" cy="128" r="2.4" style="animation-delay:-1.2s"/><circle class="bub" cx="80" cy="110" r="2" style="animation-delay:-2.1s"/></svg>
@@ -78,8 +75,8 @@
 
     <section class="wm-finale" hidden>
       <canvas class="wm-end-orb" aria-hidden="true"></canvas>
-      <p class="wm-end-name">Waters</p>
       <h2 class="wm-end-line"></h2>
+      <p class="wm-end-name">Our purpose</p>
       <p class="wm-end-sub"></p>
       <div class="wm-end-actions">
         <button type="button" class="wm-cta primary wm-end-done">Finish</button>
@@ -88,7 +85,9 @@
     </section>
 
     <nav class="wm-guide" aria-label="Story">
+      <button type="button" class="wm-auto" aria-label="Automatic playback"></button>
       <button type="button" class="wm-guide-back">Back</button>
+      <span class="wm-position" aria-live="polite"></span>
       <button type="button" class="wm-guide-next"><span>Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6" /></svg></button>
     </nav>
 
@@ -110,17 +109,16 @@
   <script src="/static/ira-globe.js?v=26"></script>
   <script src="/static/waters-gfx3d.js?v=4"></script>
   <script src="/static/waters-ride-world.js?v=4"></script>
-  <script src="/static/waters-ride.js?v=10"></script>
-  <script src="/static/waters-ride-observe.js?v=7"></script>
+  <script src="/static/kiosk-pace.js?v=1"></script>
+  <script src="/static/waters-ride.js?v=12"></script>
+  <script src="/static/waters-ride-observe.js?v=8"></script>
   <script src="/static/waters-ride-play.js?v=5"></script>
   <script src="/static/waters-ride-areas.js?v=3"></script>
   <script src="/static/waters-sim.js?v=2"></script>
-  <script src="/static/waters-areas.js?v=4"></script>
-  <script src="/static/waters-universe.js?v=13"></script>
-  <script type="importmap">{"imports":{"three":"/static/vendor/three/three.module.min.js","three/addons/":"/static/vendor/three/addons/"}}</script>
-  <script type="module" src="/static/waters-drink3d.js?v=5"></script>
-  <script src="/static/waters-machine.js?v=69"></script>
+  <script src="/static/waters-areas.js?v=5"></script>
+  <script src="/static/waters-universe.js?v=16"></script>
+  <script src="/static/waters-machine.js?v=72"></script>
   <script src="/static/attract.js?v=3"></script>
-  <script src="/static/kiosk.js?v=2"></script>
+  <script src="/static/kiosk.js?v=4"></script>
 </body>
 </html>

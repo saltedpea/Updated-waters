@@ -15,7 +15,8 @@ def test_story_is_public_and_tells_only_what_waters_is() -> None:
 
         assert [c["id"] for c in body["components"]] == ["science", "impact", "technology"]
         assert all(s["url"].startswith("https://") for s in body["sources"])
-        assert body["finale"]["line"]
+        assert body["finale"]["line"].endswith(".")
+        assert body["finale"]["sub"] == "Accelerating the benefits of pioneering science."
 
 
 def test_what_and_why_stay_short_enough_for_one_screen() -> None:
@@ -70,6 +71,25 @@ def test_every_division_has_the_same_shape() -> None:
                 films = step.get("films") or area["films"]
                 assert films[0]["label"] == "See the instrument"
                 assert all(f["track"] and f["what"] for f in films)
+
+
+def test_analytical_journey_menu_links_to_the_right_instruments() -> None:
+    with TestClient(app) as client:
+        science = client.get("/api/waters").json()["components"][2]["universe"]
+        analytical = science["areas"][0]
+        assert [step["heading"] for step in analytical["steps"]] == [
+            "Liquid Chromatography (LC)", "Mass Spectrometry (MS)",
+        ]
+        assert [j["label"] for j in analytical["journeys"]] == [
+            "How LC works", "How MS works", "Become the sample", "Ride the ions",
+        ]
+        assert {j["track"] for j in analytical["journeys"]} == {
+            "observe-lc", "observe-ms", "ride-lc", "ride-ms",
+        }
+        for journey in analytical["journeys"]:
+            step = analytical["steps"][journey["step"]]
+            assert journey["track"].endswith("-" + step["id"])
+            assert journey["track"] in {film["track"] for film in step["films"]}
 
 
 def test_visitors_can_become_the_sample_where_one_travels() -> None:

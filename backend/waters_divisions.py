@@ -26,21 +26,31 @@ def _become(track: str, what: str) -> dict:
 
 UNIVERSE = {
     "title": "Explore the science",
-    "intro": "Four divisions. Four ways of seeing the unseen.",
-    "note": "Illustrative simulations",
+    "intro": "Four areas. Four different scientific worlds.",
+    "note": "Illustrative simulations, not instrument data",
     "areas": [
         {
             "id": "analytical",
             "division": "Analytical Sciences",
             "accent": "cyan",
             "visual": "column",
-            "subtitle": "Separate and identify molecules",
+            "subtitle": "Separation, detection and analysis",
             "tagline": "Seeing what's inside a sample, molecule by molecule.",
+            "journeys": [
+                {"label": "How LC works", "track": "observe-lc", "step": 0,
+                 "what": "The LC system part by part: pump, injector, column, detector."},
+                {"label": "How MS works", "track": "observe-ms", "step": 1,
+                 "what": "Ion source, quadrupole and detector, opened up."},
+                {"label": "Become the sample", "track": "ride-lc", "step": 0,
+                 "what": "Choose a molecule and travel through the column yourself."},
+                {"label": "Ride the ions", "track": "ride-ms", "step": 1,
+                 "what": "Ionise, fly through the mass spectrometer, land in the spectrum."},
+            ],
             "steps": [
                 {
                     "id": "lc",
-                    "title": "Separate · LC",
-                    "heading": "Liquid chromatography",
+                    "title": "Separate",
+                    "heading": "Liquid Chromatography (LC)",
                     "text": "A liquid pushes the sample through a packed column. Each compound travels at its own speed, so they come out one at a time.",
                     "try": "Each band that leaves the column becomes a peak.",
                     "films": [
@@ -50,8 +60,8 @@ UNIVERSE = {
                 },
                 {
                     "id": "ms",
-                    "title": "Identify · MS",
-                    "heading": "Mass spectrometry",
+                    "title": "Identify",
+                    "heading": "Mass Spectrometry (MS)",
                     "text": "Molecules are given an electric charge, then filtered by mass-to-charge ratio (m/z). The result shows what each one is and how much is there.",
                     "try": "Only one mass gets through the filter at a time.",
                     "films": [
@@ -66,7 +76,7 @@ UNIVERSE = {
             "division": "Biosciences",
             "accent": "violet",
             "visual": "flow",
-            "subtitle": "Read cells one at a time",
+            "subtitle": "Cells, molecular biology and flow cytometry",
             "tagline": "Understanding the complexity of life, one cell at a time.",
             "films": [
                 _instrument("ride-bio", "A flow cytometer, from sample tube to plot."),
@@ -82,14 +92,14 @@ UNIVERSE = {
                 },
                 {
                     "id": "interrogate",
-                    "title": "Measure",
+                    "title": "Interrogate",
                     "heading": "Single file past the laser",
                     "text": "The sample is squeezed into a stream one cell wide. As each cell crosses the laser, detectors read its size, its complexity and its glow.",
                     "try": "Each crossing becomes a pulse.",
                 },
                 {
                     "id": "analyse",
-                    "title": "Count",
+                    "title": "Analyse",
                     "heading": "One cell, one dot",
                     "text": "Every cell becomes a dot. Cells of the same type gather together, so scientists can count each group.",
                     "try": "Tap a cluster to count it.",
@@ -101,7 +111,7 @@ UNIVERSE = {
             "division": "Advanced Diagnostics",
             "accent": "mint",
             "visual": "culture",
-            "subtitle": "Find an infection and what treats it",
+            "subtitle": "Infection testing and diagnostics",
             "tagline": "From a patient's sample to an answer a clinician can act on.",
             "films": [
                 _instrument("ride-dx", "From the culture bottle to the right antibiotic."),
@@ -136,7 +146,7 @@ UNIVERSE = {
             "division": "Materials Sciences",
             "accent": "blue",
             "visual": "lattice",
-            "subtitle": "Learn how materials behave",
+            "subtitle": "Characterising materials and their properties",
             "tagline": "Knowing how a material will behave before it's put to work.",
             "films": [
                 _instrument("ride-mat", "Heat a sample, twist it, then weigh it as it heats."),

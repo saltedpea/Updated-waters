@@ -1104,7 +1104,7 @@
     const st = [
       [0.0, "Retention time, when a peak appears, is a clue to what the compound is. Under the same conditions, the same compound always comes out at the same time."],
       [0.33, "The area under a peak tells you how much of it was in the sample. Bigger area means more compound."],
-      [0.62, "But two different compounds can leave the column at the same moment and hide inside one peak. Telling them apart is the job of a mass spectrometer, which has its own film."],
+      [0.62, "Two compounds can leave the column at the same time. When their signals overlap, a single peak can hide both compounds."],
     ];
     const sw = stepWeights(t, st);
     const a = sm(win(t, 0.03, 0.12));
@@ -1193,7 +1193,7 @@
         c.stroke();
         c.restore();
       });
-      callout(box.x0 + pb.x * span, box.base - pb.h * box.height - 4, box.x0 + pb.x * span - 40, box.base - box.height - 6, "TWO COMPOUNDS, ONE PEAK?", e2, { align: "right", color: [255, 190, 235], sub: "the mass spectrometer can tell" });
+      callout(box.x0 + pb.x * span, box.base - pb.h * box.height - 4, box.x0 + pb.x * span - 40, box.base - box.height - 6, "TWO COMPOUNDS, ONE PEAK", e2, { align: "right", color: [255, 190, 235], sub: "their signals overlap" });
     }
     lesson(t, L, { kicker: "LC", title: "Reading the peaks", steps: st, y: h * 0.7 });
   }
@@ -1206,7 +1206,7 @@
     const L = layout();
     backdrop(t, 0.55);
     const st = [
-      [0.0, "The liquid leaving the LC is pushed through a fine metal needle held at a few thousand volts. The tip pulls into a sharp cone of charged liquid."],
+      [0.0, "The liquid sample passes through a fine metal needle held at a few thousand volts. The tip pulls into a sharp cone of charged liquid."],
       [0.32, "It sprays into a mist of tiny charged droplets. Hot nitrogen gas evaporates them; as they shrink, the charge crowds together until they burst apart."],
       [0.62, "What's left are bare, charged molecules, called ions. An electric field pulls them through a pinhole cone into the vacuum of the mass spectrometer."],
     ];
@@ -1219,7 +1219,7 @@
     enter(L.full, 1000, 400);
     const Y = 200;
     pipe([[0, Y], [210, Y]], CYAN, a, { lw: 9, flow: 1, fa: 0.6 });
-    label("FROM THE LC", 20, Y - 22, a * 0.7);
+    label("SAMPLE INLET", 20, Y - 22, a * 0.7);
     c.save();
     const ng = c.createLinearGradient(0, Y - 14, 0, Y + 14);
     ng.addColorStop(0, rgba([235, 240, 250], e0));
@@ -1553,7 +1553,7 @@
       { x0: 770, x1: 930, name: "DETECTOR", verb: "03  COUNT", col: [255, 150, 210] },
     ];
     pipe([[0, Y], [110, Y]], CYAN, a, { lw: 8, flow: 1, fa: 0.6 });
-    label("FROM THE LC", 8, Y - 22, a * 0.7);
+    label("SAMPLE INLET", 8, Y - 22, a * 0.7);
     c.save();
     c.globalCompositeOperation = "lighter";
     c.strokeStyle = rgba([255, 200, 240], a * 0.35);
@@ -1623,7 +1623,7 @@
     const st = [
       [0.0, "A mass spectrometer weighs molecules. Strictly, it measures their mass-to-charge ratio, written m/z."],
       [0.3, "It works in three stages. Turn molecules into charged ions, filter the ions by m/z, then count them."],
-      [0.6, "It usually sits right after an LC, so the separated compounds arrive one at a time. Next, go through each stage."],
+      [0.6, "The detector records how many ions arrive at each mass-to-charge ratio. Together, those signals form a mass spectrum."],
     ];
     const sw = stepWeights(t, st);
     const a = sm(win(t, 0, 0.1));
